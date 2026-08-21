@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import {
   SHOP_ITEMS,
   colorDistance,
   accuracyFromDistance,
+  mixColors,
   rgbToCSS,
   getAccuracyLabel,
   type RGB,
@@ -176,7 +177,8 @@ function TitleScreen() {
    ================================================================== */
 
 function LevelIntro() {
-  const { currentLevel, setScreen } = useGameStore();
+  const currentLevel = useGameStore((s) => s.currentLevel);
+  const setScreen = useGameStore((s) => s.setScreen);
   const level = LEVELS[currentLevel];
 
   useEffect(() => {
@@ -299,26 +301,41 @@ function ShopContent({
 }
 
 function GameBoard() {
-  const store = useGameStore();
-  const level = LEVELS[store.currentLevel];
-  const dist = colorDistance(store.currentMix, level.target);
+  // --- Selectors: only re-render when these specific values change ---
+  const currentLevel = useGameStore((s) => s.currentLevel);
+  const quantities = useGameStore((s) => s.quantities);
+  const attemptsLeft = useGameStore((s) => s.attemptsLeft);
+  const totalPoints = useGameStore((s) => s.totalPoints);
+  const hintUsed = useGameStore((s) => s.hintUsed);
+  const analyzerUsed = useGameStore((s) => s.analyzerUsed);
+  const inventory = useGameStore((s) => s.inventory);
+  const previousQuantities = useGameStore((s) => s.previousQuantities);
+  const setQuantity = useGameStore((s) => s.setQuantity);
+  const submitMix = useGameStore((s) => s.submitMix);
+  const consumeFromInventory = useGameStore((s) => s.consumeFromInventory);
+  const undoQuantities = useGameStore((s) => s.undoQuantities);
+  const buyItem = useGameStore((s) => s.buyItem);
+
+  const level = LEVELS[currentLevel];
+
+  // Compute currentMix directly from quantities (no stale useEffect)
+  const currentMix = useMemo(() => mixColors(quantities), [quantities]);
+  const dist = colorDistance(currentMix, level.target);
   const accuracy = accuracyFromDistance(dist);
-  const hasAny = Object.values(store.quantities).some((v) => v > 0);
-  const canUndo = (store.inventory['undo'] ?? 0) > 0 && !!store.previousQuantities;
+  const hasAny = Object.values(quantities).some((v) => v > 0);
+  const canUndo = (inventory['undo'] ?? 0) > 0 && !!previousQuantities;
 
   const [showShop, setShowShop] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [showAnalyzer, setShowAnalyzer] = useState(false);
 
-  useEffect(() => { store.refreshMix(); }, [store.quantities, store.refreshMix]);
-
-  const handleSubmit = () => store.submitMix();
+  const handleSubmit = () => submitMix();
   const handleUndo = () => {
-    if (store.consumeFromInventory('undo')) store.undoQuantities();
+    if (consumeFromInventory('undo')) undoQuantities();
   };
-  const handleBuyHint = () => { if (store.buyItem('hint')) setShowHint(true); };
-  const handleBuyAnalyzer = () => { if (store.buyItem('analyzer')) setShowAnalyzer(true); };
-  const handleBuyExtraAttempt = () => store.buyItem('extra_attempt');
+  const handleBuyHint = () => { if (buyItem('hint')) setShowHint(true); };
+  const handleBuyAnalyzer = () => { if (buyItem('analyzer')) setShowAnalyzer(true); };
+  const handleBuyExtraAttempt = () => buyItem('extra_attempt');
 
   const accuracyColor =
     accuracy >= 85 ? '#22c55e' : accuracy >= 60 ? '#eab308' : accuracy >= 30 ? '#f97316' : '#ef4444';
@@ -331,7 +348,7 @@ function GameBoard() {
           Level {level.id}/10
         </Badge>
         <div className="flex items-center gap-2">
-          <Badge className="bg-amber-500/20 text-amber-300">🪙 {store.totalPoints}</Badge>
+          <Badge className="bg-amber-500/20 text-amber-300">🪙 {totalPoints}</Badge>
           <Dialog open={showShop} onOpenChange={setShowShop}>
             <DialogTrigger asChild>
               <Button variant="outline" size="sm" className="border-white/20 bg-white/5 text-white hover:bg-white/10">
@@ -342,15 +359,15 @@ function GameBoard() {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-xl">
                   🛍️ Point Shop
-                  <Badge className="ml-auto bg-amber-500/20 text-amber-300">🪙 {store.totalPoints}</Badge>
+                  <Badge className="ml-auto bg-amber-500/20 text-amber-300">🪙 {totalPoints}</Badge>
                 </DialogTitle>
               </DialogHeader>
               <ShopContent
                 onBuyHint={handleBuyHint}
                 onBuyAnalyzer={handleBuyAnalyzer}
                 onBuyExtraAttempt={handleBuyExtraAttempt}
-                hintUsed={store.hintUsed}
-                analyzerUsed={store.analyzerUsed}
+                hintUsed={hintUsed}
+                analyzerUsed={analyzerUsed}
               />
             </DialogContent>
           </Dialog>
@@ -359,7 +376,7 @@ function GameBoard() {
 
       {/* Progress bar */}
       <div className="mx-auto mb-6 max-w-2xl">
-        <Progress value={(store.currentLevel / LEVELS.length) * 100} className="h-2 bg-white/10" />
+        <Progress value={(currentLevel / LEVELS.length) * 100} className="h-2 bg-white/10" />
       </div>
 
       <div className="mx-auto max-w-2xl">
@@ -395,7 +412,7 @@ function GameBoard() {
               <div className="flex flex-col items-center gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Your Mix</span>
                 <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}>
-                  <ColorSwatch color={store.currentMix} size={100} />
+                  <ColorSwatch color={currentMix} size={100} />
                 </motion.div>
               </div>
             </div>
@@ -431,7 +448,13 @@ function GameBoard() {
                 <CardContent className="p-3">
                   <p className="mb-2 text-sm font-semibold text-cyan-300">🔍 Color Analyzer</p>
                   <div className="grid grid-cols-3 gap-2">
-                    {([['r', 'Red', 'bg-red-500/20', 'text-red-300'], ['g', 'Green', 'bg-green-500/20', 'text-green-300'], ['b', 'Blue', 'bg-blue-500/20', 'text-blue-300']] as const).map(([ch, name, bg, tc]) => (
+                    {(
+                      [
+                        ['r', 'Red', 'bg-red-500/20', 'text-red-300'],
+                        ['g', 'Green', 'bg-green-500/20', 'text-green-300'],
+                        ['b', 'Blue', 'bg-blue-500/20', 'text-blue-300'],
+                      ] as const
+                    ).map(([ch, name, bg, tc]) => (
                       <div key={ch} className={`rounded-lg ${bg} p-2 text-center`}>
                         <div className={`text-lg font-bold ${tc}`}>{level.target[ch as keyof RGB]}</div>
                         <div className={`text-[10px] ${tc} opacity-60`}>{name}</div>
@@ -450,19 +473,19 @@ function GameBoard() {
           <CardContent className="p-4 sm:p-6">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white/70">Ingredients</h3>
-              <span className="text-xs text-white/40">Attempts left: {store.attemptsLeft}</span>
+              <span className="text-xs text-white/40">Attempts left: {attemptsLeft}</span>
             </div>
             <div className="flex flex-col gap-4">
-              {level.available.map((id) => {
+              {level.available.map((id, idx) => {
                 const ing = INGREDIENTS[id];
-                const val = store.quantities[id] ?? 0;
+                const val = quantities[id] ?? 0;
                 return (
                   <motion.div
                     key={id}
                     className="flex items-center gap-3"
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: id === level.available[0] ? 0.1 : 0.2 }}
+                    transition={{ delay: idx === 0 ? 0.1 : 0.2 }}
                   >
                     <div
                       className="h-8 w-8 shrink-0 rounded-lg"
@@ -475,7 +498,7 @@ function GameBoard() {
                       min={0}
                       max={100}
                       value={val}
-                      onChange={(e) => store.setQuantity(id, Number(e.target.value))}
+                      onChange={(e) => setQuantity(id, Number(e.target.value))}
                       className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-white/10 accent-white"
                     />
                     <span className="w-8 text-right text-sm font-mono text-white/60">{val}</span>
@@ -499,10 +522,10 @@ function GameBoard() {
           )}
           <Button
             onClick={handleSubmit}
-            disabled={!hasAny || store.attemptsLeft <= 0}
+            disabled={!hasAny || attemptsLeft <= 0}
             className="rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-8 py-5 font-bold text-white shadow-lg shadow-emerald-500/20 transition-all hover:scale-105 hover:shadow-xl disabled:opacity-40 disabled:hover:scale-100"
           >
-            ✅ Submit Mix ({store.attemptsLeft} left)
+            ✅ Submit Mix ({attemptsLeft} left)
           </Button>
         </div>
       </div>
@@ -515,11 +538,32 @@ function GameBoard() {
    ================================================================== */
 
 function LevelResult() {
-  const { results, currentLevel, setScreen, nextLevel } = useGameStore();
+  const results = useGameStore((s) => s.results);
+  const currentLevel = useGameStore((s) => s.currentLevel);
+  const setScreen = useGameStore((s) => s.setScreen);
+  const nextLevel = useGameStore((s) => s.nextLevel);
+  const startLevel = useGameStore((s) => s.startLevel);
+
+  // Generate confetti values once (before early return — hooks must be unconditional)
+  const confettiParticles = useMemo(
+    () =>
+      Array.from({ length: 20 }, () => ({
+        color: ['#f43f5e', '#a855f7', '#3b82f6', '#22c55e', '#eab308', '#f97316'][Math.floor(Math.random() * 6)],
+        left: Math.random() * 100,
+        duration: 2 + Math.random() * 2,
+        repeatDelay: Math.random() * 3,
+        delay: Math.random() * 2,
+        rotate: Math.random() * 360,
+        fallDistance: typeof window !== 'undefined' ? window.innerHeight + 50 : 800,
+      })),
+    [],
+  );
+
   const result = results[results.length - 1];
   if (!result) return null;
   const level = LEVELS[currentLevel];
   const isLast = currentLevel >= LEVELS.length - 1;
+
   return (
     <motion.div
       className="flex min-h-screen flex-col items-center justify-center px-4 text-center"
@@ -527,34 +571,19 @@ function LevelResult() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      {/* confetti-like bg */}
+      {/* confetti */}
       {result.passed && (
         <div className="pointer-events-none absolute inset-0">
-          {Array.from({ length: 20 }).map((_, i) => (
+          {confettiParticles.map((p, i) => (
             <motion.div
               key={i}
               className="absolute h-2 w-2 rounded-full"
-              style={{
-                backgroundColor: ['#f43f5e', '#a855f7', '#3b82f6', '#22c55e', '#eab308', '#f97316'][i % 6],
-                left: `${Math.random() * 100}%`,
-                top: `-5%`,
-              }}
+              style={{ backgroundColor: p.color, left: `${p.left}%`, top: '-5%' }}
               initial={{ y: 0, opacity: 1, scale: 1 }}
-              animate={{
-                y: typeof window !== 'undefined' ? window.innerHeight + 50 : 800,
-                opacity: 0,
-                scale: 0,
-                rotate: Math.random() * 360,
-              }}
-              transition={{
-                duration: 2 + Math.random() * 2,
-                repeat: Infinity,
-                repeatDelay: Math.random() * 3,
-                delay: Math.random() * 2,
-              }}
+              animate={{ y: p.fallDistance, opacity: 0, scale: 0, rotate: p.rotate }}
+              transition={{ duration: p.duration, repeat: Infinity, repeatDelay: p.repeatDelay, delay: p.delay }}
             />
-          )
-        )}
+          ))}
         </div>
       )}
 
@@ -624,12 +653,11 @@ function LevelResult() {
           {isLast ? '🏆 See Results' : '➡️ Next Level'}
         </Button>
 
-        {/* If failed, offer to retry (restart same level) */
-        !result.passed && (
+        {!result.passed && (
           <Button
             variant="outline"
             className="border-white/20 bg-white/5 text-white hover:bg-white/10"
-            onClick={() => useGameStore.getState().startLevel(currentLevel)}
+            onClick={() => startLevel(currentLevel)}
           >
             🔄 Retry Level
           </Button>
@@ -644,7 +672,10 @@ function LevelResult() {
    ================================================================== */
 
 function GameOver() {
-  const { results, totalPoints, restartGame } = useGameStore();
+  const results = useGameStore((s) => s.results);
+  const totalPoints = useGameStore((s) => s.totalPoints);
+  const restartGame = useGameStore((s) => s.restartGame);
+
   const totalStars = results.reduce((s, r) => s + r.stars, 0);
   const passedCount = results.filter((r) => r.passed).length;
   const avgAccuracy =
@@ -699,7 +730,7 @@ function GameOver() {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.3 }}
       >
-        Here&apos;s how you did across all 10 levels
+        Here&apos;s how you did across all {results.length} levels
       </motion.p>
 
       {/* Grade badge */}
@@ -737,7 +768,7 @@ function GameOver() {
         </Card>
         <Card className="border-white/10 bg-white/5">
           <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-emerald-300">{passedCount}/10</div>
+            <div className="text-2xl font-bold text-emerald-300">{passedCount}/{results.length}</div>
             <div className="text-xs text-white/50">Levels Passed</div>
           </CardContent>
         </Card>
@@ -758,7 +789,7 @@ function GameOver() {
       >
         <h3 className="mb-3 text-sm font-semibold text-white/60">Level Breakdown</h3>
         <div className="flex flex-col gap-2">
-          {LEVELS.map((lv, i) => {
+          {LEVELS.map((lv) => {
             const r = results.find((res) => res.levelId === lv.id);
             return (
               <div

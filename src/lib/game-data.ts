@@ -124,9 +124,9 @@ export const LEVELS: LevelDef[] = [
     available: ['blue', 'yellow', 'green'],
     maxAttempts: 5,
     tolerance: 32,
-    hint: 'Yellow is key here. A touch of another color helps.',
-    hintIngredients: ['yellow', 'green'],
-    hintProportions: { yellow: 'a lot', green: 'moderate' },
+    hint: 'Yellow is the star here. Blue can add depth.',
+    hintIngredients: ['yellow', 'blue'],
+    hintProportions: { yellow: 'a lot', blue: 'a little' },
   },
   {
     id: 4,

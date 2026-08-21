@@ -219,7 +219,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     // Save for undo (only first time)
     state.savePreviousQuantities();
 
-    const dist = colorDistance(state.currentMix, level.target);
+    // Compute mix directly from quantities (don't rely on stored currentMix
+    // which may be stale if the component computes it locally)
+    const actualMix = mixColors(state.quantities);
+    const dist = colorDistance(actualMix, level.target);
     const accuracy = accuracyFromDistance(dist);
     const usedIngredients = Object.values(state.quantities).filter((v) => v > 0).length;
 
@@ -247,7 +250,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     state.addResult(result);
     if (passed) state.addPoints(result.score);
 
-    set({ screen: 'levelResult' });
+    // Keep stored currentMix in sync for undo display
+    set({ screen: 'levelResult', currentMix: actualMix });
 
     return { passed, accuracy, score: result.score, stars: result.stars };
   },

@@ -1,0 +1,825 @@
+     1→     1→'use client';
+     2→     2→
+     3→     3→import { useEffect, useState } from 'react';
+     4→     4→import { motion, AnimatePresence } from 'framer-motion';
+     5→     5→import { Button } from '@/components/ui/button';
+     6→     6→import { Card, CardContent } from '@/components/ui/card';
+     7→     7→import { Progress } from '@/components/ui/progress';
+     8→     8→import { Badge } from '@/components/ui/badge';
+     9→     9→import {
+    10→    10→  Dialog,
+    11→    11→  DialogContent,
+    12→    12→  DialogHeader,
+    13→    13→  DialogTitle,
+    14→    14→  DialogTrigger,
+    15→    15→} from '@/components/ui/dialog';
+    16→    16→import {
+    17→    17→  INGREDIENTS,
+    18→    18→  LEVELS,
+    19→    19→  SHOP_ITEMS,
+    20→    20→  colorDistance,
+    21→    21→  accuracyFromDistance,
+    22→    22→  rgbToCSS,
+    23→    23→  getAccuracyLabel,
+    24→    24→  type RGB,
+    25→    25→} from '@/lib/game-data';
+    26→    26→import { useGameStore } from '@/store/game-store';
+    27→    27→
+    28→    28→/* ------------------------------------------------------------------
+    29→    29→   Animation helpers
+    30→    30→   ------------------------------------------------------------------ */
+    31→    31→
+    32→    32→const fadeIn = {
+    33→    33→  initial: { opacity: 0, y: 20 },
+    34→    34→  animate: { opacity: 1, y: 0 },
+    35→    35→  exit: { opacity: 0, y: -20 },
+    36→    36→  transition: { duration: 0.4 },
+    37→    37→};
+    38→    38→
+    39→    39→/* ------------------------------------------------------------------
+    40→    40→   Shared tiny components
+    41→    41→   ------------------------------------------------------------------ */
+    42→    42→
+    43→    43→function ColorSwatch({
+    44→    44→  color,
+    45→    45→  size = 80,
+    46→    46→  label,
+    47→    47→  ring = false,
+    48→    48→}: {
+    49→    49→  color: RGB;
+    50→    50→  size?: number;
+    51→    51→  label?: string;
+    52→    52→  ring?: boolean;
+    53→    53→}) {
+    54→    54→  return (
+    55→    55→    <div className="flex flex-col items-center gap-1">
+    56→    56→      <div
+    57→    57→        className="rounded-2xl transition-all duration-300"
+    58→    58→        style={{
+    59→    59→          width: size,
+    60→    60→          height: size,
+    61→    61→          backgroundColor: rgbToCSS(color),
+    62→    62→          boxShadow: ring
+    63→    63→            ? `0 0 0 3px white, 0 0 0 6px ${rgbToCSS(color)}, 0 4px 20px rgba(0,0,0,0.2)`
+    64→    64→            : '0 4px 20px rgba(0,0,0,0.15)',
+    65→    65→        }}
+    66→    66→      />
+    67→    67→      {label && <span className="text-xs font-medium text-white/80">{label}</span>}
+    68→    68→    </div>
+    69→    69→  );
+    70→    70→}
+    71→    71→
+    72→    72→function Stars({ count, size = 28 }: { count: number; size?: number }) {
+    73→    73→  return (
+    74→    74→    <div className="flex gap-1">
+    75→    75→      {[1, 2, 3].map((i) => (
+    76→    76→        <motion.span
+    77→    77→          key={i}
+    78→    78→          initial={false}
+    79→    79→          animate={{
+    80→    80→            scale: i <= count ? 1 : 0.7,
+    81→    81→            opacity: i <= count ? 1 : 0.25,
+    82→    82→          }}
+    83→    83→          transition={{ type: 'spring', stiffness: 400, damping: 15, delay: i * 0.15 }}
+    84→    84→          style={{ fontSize: size }}
+    85→    85→        >
+    86→    86→          ⭐
+    87→    87→        </motion.span>
+    88→    88→      ))}
+    89→    89→    </div>
+    90→    90→  );
+    91→    91→}
+    92→    92→
+    93→    93→/* ==================================================================
+    94→    94→   1. TITLE SCREEN
+    95→    95→   ================================================================== */
+    96→    96→
+    97→    97→function TitleScreen() {
+    98→    98→  const startLevel = useGameStore((s) => s.startLevel);
+    99→    99→  return (
+   100→   100→    <motion.div
+   101→   101→      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 text-center"
+   102→   102→      initial={{ opacity: 0 }}
+   103→   103→      animate={{ opacity: 1 }}
+   104→   104→      exit={{ opacity: 0 }}
+   105→   105→    >
+   106→   106→      {/* decorative blobs */}
+   107→   107→      <div className="pointer-events-none absolute inset-0">
+   108→   108→        <motion.div
+   109→   109→          className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-red-400/20 blur-3xl"
+   110→   110→          animate={{ x: [0, 30, 0], y: [0, 20, 0] }}
+   111→   111→          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+   112→   112→        />
+   113→   113→        <motion.div
+   114→   114→          className="absolute -bottom-20 -right-20 h-72 w-72 rounded-full bg-yellow-400/20 blur-3xl"
+   115→   115→          animate={{ x: [0, -30, 0], y: [0, -20, 0] }}
+   116→   116→          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+   117→   117→        />
+   118→   118→        <motion.div
+   119→   119→          className="absolute left-1/2 top-1/3 h-60 w-60 -translate-x-1/2 rounded-full bg-blue-400/20 blur-3xl"
+   120→   120→          animate={{ x: [0, 20, 0], y: [0, -30, 0] }}
+   121→   121→          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+   122→   122→        />
+   123→   123→      </div>
+   124→   124→
+   125→   125→      <motion.div
+   126→   126→        className="relative z-10"
+   127→   127→        initial={{ y: 40, opacity: 0 }}
+   128→   128→        animate={{ y: 0, opacity: 1 }}
+   129→   129→        transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
+   130→   130→      >
+   131→   131→        <div className="mb-4 text-6xl">🎨</div>
+   132→   132→        <h1 className="mb-2 bg-gradient-to-r from-red-400 via-yellow-300 via-green-400 via-blue-400 to-purple-400 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-6xl">
+   133→   133→          Color Balance
+   134→   134→        </h1>
+   135→   135→        <p className="mb-8 text-lg text-white/60">
+   136→   136→          Mix colors. Match targets. Think critically.
+   137→   137→        </p>
+   138→   138→      </motion.div>
+   139→   139→
+   140→   140→      <motion.div
+   141→   141→        className="relative z-10 flex flex-col items-center gap-3"
+   142→   142→        initial={{ y: 40, opacity: 0 }}
+   143→   143→        animate={{ y: 0, opacity: 1 }}
+   144→   144→        transition={{ delay: 0.5, type: 'spring', stiffness: 200 }}
+   145→   145→      >
+   146→   146→        <Button
+   147→   147→          onClick={() => startLevel(0)}
+   148→   148→          size="lg"
+   149→   149→          className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-10 py-6 text-lg font-bold text-white shadow-lg shadow-violet-500/30 transition-all hover:scale-105 hover:shadow-xl hover:shadow-violet-500/40"
+   150→   150→        >
+   151→   151→          Start Game
+   152→   152→        </Button>
+   153→   153→        <p className="text-sm text-white/40">10 levels &bull; ~10 minutes</p>
+   154→   154→      </motion.div>
+   155→   155→
+   156→   156→      {/* floating dots */}
+   157→   157→      <div className="pointer-events-none absolute inset-0 z-0">
+   158→   158→        {['bg-red-500', 'bg-yellow-400', 'bg-green-400', 'bg-blue-500', 'bg-purple-500', 'bg-pink-400'].map(
+   159→   159→          (c, i) => (
+   160→   160→            <motion.div
+   161→   161→              key={c}
+   162→   162→              className={`absolute h-3 w-3 rounded-full ${c} opacity-30`}
+   163→   163→              style={{ left: `${15 + i * 14}%`, top: `${20 + (i % 3) * 25}%` }}
+   164→   164→              animate={{ y: [0, -20, 0], opacity: [0.2, 0.5, 0.2] }}
+   165→   165→              transition={{ duration: 3 + i * 0.5, repeat: Infinity, ease: 'easeInOut', delay: i * 0.3 }}
+   166→   166→            />
+   167→   167→          )
+   168→   168→        )}
+   169→   169→      </div>
+   170→   170→    </motion.div>
+   171→   171→  );
+   172→   172→}
+   173→   173→
+   174→   174→/* ==================================================================
+   175→   175→   2. LEVEL INTRO
+   176→   176→   ================================================================== */
+   177→   177→
+   178→   178→function LevelIntro() {
+   179→   179→  const { currentLevel, setScreen } = useGameStore();
+   180→   180→  const level = LEVELS[currentLevel];
+   181→   181→
+   182→   182→  useEffect(() => {
+   183→   183→    const t = setTimeout(() => setScreen('playing'), 2200);
+   184→   184→    return () => clearTimeout(t);
+   185→   185→  }, [setScreen]);
+   186→   186→
+   187→   187→  return (
+   188→   188→    <motion.div
+   189→   189→      className="flex min-h-screen flex-col items-center justify-center px-4 text-center"
+   190→   190→      {...fadeIn}
+   191→   191→    >
+   192→   192→      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.2 }}>
+   193→   193→        <Badge className="mb-4 bg-white/10 text-white/70 backdrop-blur-sm">
+   194→   194→          Level {level.id} of 10
+   195→   195→        </Badge>
+   196→   196→      </motion.div>
+   197→   197→
+   198→   198→      <motion.h2
+   199→   199→        className="mb-6 text-3xl font-bold text-white sm:text-4xl"
+   200→   200→        initial={{ opacity: 0, y: 20 }}
+   201→   201→        animate={{ opacity: 1, y: 0 }}
+   202→   202→        transition={{ delay: 0.4 }}
+   203→   203→      >
+   204→   204→        Match this color
+   205→   205→      </motion.h2>
+   206→   206→
+   207→   207→      <motion.div
+   208→   208→        initial={{ scale: 0, rotate: -180 }}
+   209→   209→        animate={{ scale: 1, rotate: 0 }}
+   210→   210→        transition={{ type: 'spring', stiffness: 150, damping: 12, delay: 0.6 }}
+   211→   211→      >
+   212→   212→        <ColorSwatch color={level.target} size={140} ring />
+   213→   213→      </motion.div>
+   214→   214→
+   215→   215→      <motion.p
+   216→   216→        className="mt-4 text-sm text-white/50"
+   217→   217→        initial={{ opacity: 0 }}
+   218→   218→        animate={{ opacity: 1 }}
+   219→   219→        transition={{ delay: 1.2 }}
+   220→   220→      >
+   221→   221→        {level.available.length} ingredient{level.available.length > 1 ? 's' : ''} available &bull;{' '}
+   222→   222→        {level.maxAttempts} attempts
+   223→   223→      </motion.p>
+   224→   224→    </motion.div>
+   225→   225→  );
+   226→   226→}
+   227→   227→
+   228→   228→/* ==================================================================
+   229→   229→   3. MAIN GAME BOARD
+   230→   230→   ================================================================== */
+   231→   231→
+   232→   232→function ShopContent({
+   233→   233→  onBuyHint,
+   234→   234→  onBuyAnalyzer,
+   235→   235→  onBuyExtraAttempt,
+   236→   236→  hintUsed,
+   237→   237→  analyzerUsed,
+   238→   238→}: {
+   239→   239→  onBuyHint: () => void;
+   240→   240→  onBuyAnalyzer: () => void;
+   241→   241→  onBuyExtraAttempt: () => void;
+   242→   242→  hintUsed: boolean;
+   243→   243→  analyzerUsed: boolean;
+   244→   244→}) {
+   245→   245→  const totalPoints = useGameStore((s) => s.totalPoints);
+   246→   246→  const inventory = useGameStore((s) => s.inventory);
+   247→   247→  const undoCount = inventory['undo'] ?? 0;
+   248→   248→
+   249→   249→  return (
+   250→   250→    <div className="flex flex-col gap-3 pt-2">
+   251→   251→      {SHOP_ITEMS.map((item) => {
+   252→   252→        const disabled =
+   253→   253→          totalPoints < item.cost ||
+   254→   254→          (item.id === 'hint' && hintUsed) ||
+   255→   255→          (item.id === 'analyzer' && analyzerUsed);
+   256→   256→
+   257→   257→        const extra =
+   258→   258→          item.id === 'undo' ? ` (have ${undoCount})` :
+   259→   259→          item.id === 'hint' && hintUsed ? ' (used this level)' :
+   260→   260→          item.id === 'analyzer' && analyzerUsed ? ' (used this level)' :
+   261→   261→          '';
+   262→   262→
+   263→   263→        return (
+   264→   264→          <motion.div
+   265→   265→            key={item.id}
+   266→   266→            whileHover={{ scale: disabled ? 1 : 1.02 }}
+   267→   267→            whileTap={{ scale: disabled ? 1 : 0.98 }}
+   268→   268→          >
+   269→   269→            <button
+   270→   270→              disabled={disabled}
+   271→   271→              onClick={() => {
+   272→   272→                if (item.id === 'hint') onBuyHint();
+   273→   273→                else if (item.id === 'analyzer') onBuyAnalyzer();
+   274→   274→                else if (item.id === 'extra_attempt') onBuyExtraAttempt();
+   275→   275→              }}
+   276→   276→              className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+   277→   277→                disabled
+   278→   278→                  ? 'cursor-not-allowed border-white/5 bg-white/[0.02] opacity-50'
+   279→   279→                  : 'border-white/10 bg-white/5 hover:bg-white/10'
+   280→   280→              }`}
+   281→   281→            >
+   282→   282→              <span className="text-2xl">{item.emoji}</span>
+   283→   283→              <div className="flex-1">
+   284→   284→                <div className="font-semibold text-white">
+   285→   285→                  {item.name}
+   286→   286→                  <span className="ml-1 text-xs text-white/40">{extra}</span>
+   287→   287→                </div>
+   288→   288→                <div className="text-xs text-white/50">{item.description}</div>
+   289→   289→              </div>
+   290→   290→              <Badge className="shrink-0 bg-amber-500/20 text-amber-300">
+   291→   291→                🪙 {item.cost}
+   292→   292→              </Badge>
+   293→   293→            </button>
+   294→   294→          </motion.div>
+   295→   295→        );
+   296→   296→      })}
+   297→   297→    </div>
+   298→   298→  );
+   299→   299→}
+   300→   300→
+   301→   301→function GameBoard() {
+   302→   302→  const store = useGameStore();
+   303→   303→  const level = LEVELS[store.currentLevel];
+   304→   304→  const dist = colorDistance(store.currentMix, level.target);
+   305→   305→  const accuracy = accuracyFromDistance(dist);
+   306→   306→  const hasAny = Object.values(store.quantities).some((v) => v > 0);
+   307→   307→  const canUndo = (store.inventory['undo'] ?? 0) > 0 && !!store.previousQuantities;
+   308→   308→
+   309→   309→  const [showShop, setShowShop] = useState(false);
+   310→   310→  const [showHint, setShowHint] = useState(false);
+   311→   311→  const [showAnalyzer, setShowAnalyzer] = useState(false);
+   312→   312→
+   313→   313→  useEffect(() => { store.refreshMix(); }, [store.quantities, store.refreshMix]);
+   314→   314→
+   315→   315→  const handleSubmit = () => store.submitMix();
+   316→   316→  const handleUndo = () => {
+   317→   317→    if (store.consumeFromInventory('undo')) store.undoQuantities();
+   318→   318→  };
+   319→   319→  const handleBuyHint = () => { if (store.buyItem('hint')) setShowHint(true); };
+   320→   320→  const handleBuyAnalyzer = () => { if (store.buyItem('analyzer')) setShowAnalyzer(true); };
+   321→   321→  const handleBuyExtraAttempt = () => store.buyItem('extra_attempt');
+   322→   322→
+   323→   323→  const accuracyColor =
+   324→   324→    accuracy >= 85 ? '#22c55e' : accuracy >= 60 ? '#eab308' : accuracy >= 30 ? '#f97316' : '#ef4444';
+   325→   325→
+   326→   326→  return (
+   327→   327→    <motion.div className="min-h-screen px-4 py-4 sm:py-6" {...fadeIn}>
+   328→   328→      {/* Top bar */}
+   329→   329→      <div className="mx-auto mb-4 flex max-w-2xl items-center justify-between">
+   330→   330→        <Badge variant="outline" className="border-white/20 bg-white/5 text-white/70">
+   331→   331→          Level {level.id}/10
+   332→   332→        </Badge>
+   333→   333→        <div className="flex items-center gap-2">
+   334→   334→          <Badge className="bg-amber-500/20 text-amber-300">🪙 {store.totalPoints}</Badge>
+   335→   335→          <Dialog open={showShop} onOpenChange={setShowShop}>
+   336→   336→            <DialogTrigger asChild>
+   337→   337→              <Button variant="outline" size="sm" className="border-white/20 bg-white/5 text-white hover:bg-white/10">
+   338→   338→                🛍️ Shop
+   339→   339→              </Button>
+   340→   340→            </DialogTrigger>
+   341→   341→            <DialogContent className="max-h-[85vh] overflow-y-auto border-white/10 bg-gray-900/95 text-white backdrop-blur-xl sm:max-w-md">
+   342→   342→              <DialogHeader>
+   343→   343→                <DialogTitle className="flex items-center gap-2 text-xl">
+   344→   344→                  🛍️ Point Shop
+   345→   345→                  <Badge className="ml-auto bg-amber-500/20 text-amber-300">🪙 {store.totalPoints}</Badge>
+   346→   346→                </DialogTitle>
+   347→   347→              </DialogHeader>
+   348→   348→              <ShopContent
+   349→   349→                onBuyHint={handleBuyHint}
+   350→   350→                onBuyAnalyzer={handleBuyAnalyzer}
+   351→   351→                onBuyExtraAttempt={handleBuyExtraAttempt}
+   352→   352→                hintUsed={store.hintUsed}
+   353→   353→                analyzerUsed={store.analyzerUsed}
+   354→   354→              />
+   355→   355→            </DialogContent>
+   356→   356→          </Dialog>
+   357→   357→        </div>
+   358→   358→      </div>
+   359→   359→
+   360→   360→      {/* Progress bar */}
+   361→   361→      <div className="mx-auto mb-6 max-w-2xl">
+   362→   362→        <Progress value={(store.currentLevel / LEVELS.length) * 100} className="h-2 bg-white/10" />
+   363→   363→      </div>
+   364→   364→
+   365→   365→      <div className="mx-auto max-w-2xl">
+   366→   366→        {/* Target vs Mix */}
+   367→   367→        <Card className="mb-4 border-white/10 bg-white/5 backdrop-blur-sm">
+   368→   368→          <CardContent className="p-4 sm:p-6">
+   369→   369→            <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-around">
+   370→   370→              <div className="flex flex-col items-center gap-2">
+   371→   371→                <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Target</span>
+   372→   372→                <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}>
+   373→   373→                  <ColorSwatch color={level.target} size={100} ring />
+   374→   374→                </motion.div>
+   375→   375→                <span className="text-sm font-medium text-white/60">{level.targetName}</span>
+   376→   376→              </div>
+   377→   377→
+   378→   378→              <div className="flex flex-col items-center gap-2">
+   379→   379→                <motion.div
+   380→   380→                  className="flex h-20 w-20 items-center justify-center rounded-full border-2 text-center"
+   381→   381→                  style={{ borderColor: accuracyColor }}
+   382→   382→                  animate={{ scale: hasAny ? [1, 1.04, 1] : 1 }}
+   383→   383→                  transition={{ duration: 2, repeat: Infinity }}
+   384→   384→                >
+   385→   385→                  <div>
+   386→   386→                    <div className="text-2xl font-bold text-white">{hasAny ? Math.round(accuracy) : '--'}</div>
+   387→   387→                    <div className="text-[10px] text-white/50">% match</div>
+   388→   388→                  </div>
+   389→   389→                </motion.div>
+   390→   390→                <span className="text-xs font-medium text-white/50">
+   391→   391→                  {hasAny ? getAccuracyLabel(accuracy) : 'Start mixing'}
+   392→   392→                </span>
+   393→   393→              </div>
+   394→   394→
+   395→   395→              <div className="flex flex-col items-center gap-2">
+   396→   396→                <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Your Mix</span>
+   397→   397→                <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}>
+   398→   398→                  <ColorSwatch color={store.currentMix} size={100} />
+   399→   399→                </motion.div>
+   400→   400→              </div>
+   401→   401→            </div>
+   402→   402→          </CardContent>
+   403→   403→        </Card>
+   404→   404→
+   405→   405→        {/* Hint panel */}
+   406→   406→        <AnimatePresence>
+   407→   407→          {showHint && level.hint && (
+   408→   408→            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mb-4 overflow-hidden">
+   409→   409→              <Card className="border-amber-500/30 bg-amber-500/10">
+   410→   410→                <CardContent className="p-3">
+   411→   411→                  <p className="mb-1 text-sm font-semibold text-amber-300">💡 Hint</p>
+   412→   412→                  <p className="text-sm text-white/80">{level.hint}</p>
+   413→   413→                  {level.hintIngredients && (
+   414→   414→                    <div className="mt-2 flex flex-wrap gap-1">
+   415→   415→                      {level.hintIngredients.map((id) => (
+   416→   416→                        <Badge key={id} variant="outline" className="border-amber-500/30 text-xs text-amber-200">
+   417→   417→                          {INGREDIENTS[id].emoji} {INGREDIENTS[id].name}
+   418→   418→                          {level.hintProportions?.[id] && ` (${level.hintProportions[id]})`}
+   419→   419→                        </Badge>
+   420→   420→                      ))}
+   421→   421→                    </div>
+   422→   422→                  )}
+   423→   423→                  <button onClick={() => setShowHint(false)} className="mt-2 text-xs text-white/40 hover:text-white/60">Dismiss</button>
+   424→   424→                </CardContent>
+   425→   425→              </Card>
+   426→   426→            </motion.div>
+   427→   427→          )}
+   428→   428→          {showAnalyzer && (
+   429→   429→            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mb-4 overflow-hidden">
+   430→   430→              <Card className="border-cyan-500/30 bg-cyan-500/10">
+   431→   431→                <CardContent className="p-3">
+   432→   432→                  <p className="mb-2 text-sm font-semibold text-cyan-300">🔍 Color Analyzer</p>
+   433→   433→                  <div className="grid grid-cols-3 gap-2">
+   434→   434→                    {([['r', 'Red', 'bg-red-500/20', 'text-red-300'], ['g', 'Green', 'bg-green-500/20', 'text-green-300'], ['b', 'Blue', 'bg-blue-500/20', 'text-blue-300']] as const).map(([ch, name, bg, tc]) => (
+   435→   435→                      <div key={ch} className={`rounded-lg ${bg} p-2 text-center`}>
+   436→   436→                        <div className={`text-lg font-bold ${tc}`}>{level.target[ch as keyof RGB]}</div>
+   437→   437→                        <div className={`text-[10px] ${tc} opacity-60`}>{name}</div>
+   438→   438→                      </div>
+   439→   439→                    ))}
+   440→   440→                  </div>
+   441→   441→                  <button onClick={() => setShowAnalyzer(false)} className="mt-2 text-xs text-white/40 hover:text-white/60">Dismiss</button>
+   442→   442→                </CardContent>
+   443→   443→              </Card>
+   444→   444→            </motion.div>
+   445→   445→          )}
+   446→   446→        </AnimatePresence>
+   447→   447→
+   448→   448→        {/* Ingredient sliders */}
+   449→   449→        <Card className="mb-4 border-white/10 bg-white/5 backdrop-blur-sm">
+   450→   450→          <CardContent className="p-4 sm:p-6">
+   451→   451→            <div className="mb-3 flex items-center justify-between">
+   452→   452→              <h3 className="text-sm font-semibold text-white/70">Ingredients</h3>
+   453→   453→              <span className="text-xs text-white/40">Attempts left: {store.attemptsLeft}</span>
+   454→   454→            </div>
+   455→   455→            <div className="flex flex-col gap-4">
+   456→   456→              {level.available.map((id) => {
+   457→   457→                const ing = INGREDIENTS[id];
+   458→   458→                const val = store.quantities[id] ?? 0;
+   459→   459→                return (
+   460→   460→                  <motion.div
+   461→   461→                    key={id}
+   462→   462→                    className="flex items-center gap-3"
+   463→   463→                    initial={{ opacity: 0, x: -20 }}
+   464→   464→                    animate={{ opacity: 1, x: 0 }}
+   465→   465→                    transition={{ delay: id === level.available[0] ? 0.1 : 0.2 }}
+   466→   466→                  >
+   467→   467→                    <div
+   468→   468→                      className="h-8 w-8 shrink-0 rounded-lg"
+   469→   469→                      style={{ backgroundColor: rgbToCSS(ing.rgb) }}
+   470→   470→                      title={ing.name}
+   471→   471→                    />
+   472→   472→                    <span className="w-16 shrink-0 text-sm font-medium text-white/80">{ing.emoji} {ing.name}</span>
+   473→   473→                    <input
+   474→   474→                      type="range"
+   475→   475→                      min={0}
+   476→   476→                      max={100}
+   477→   477→                      value={val}
+   478→   478→                      onChange={(e) => store.setQuantity(id, Number(e.target.value))}
+   479→   479→                      className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-white/10 accent-white"
+   480→   480→                    />
+   481→   481→                    <span className="w-8 text-right text-sm font-mono text-white/60">{val}</span>
+   482→   482→                  </motion.div>
+   483→   483→                );
+   484→   484→              })}
+   485→   485→            </div>
+   486→   486→          </CardContent>
+   487→   487→        </Card>
+   488→   488→
+   489→   489→        {/* Action buttons */}
+   490→   490→        <div className="flex flex-wrap items-center justify-center gap-3">
+   491→   491→          {canUndo && (
+   492→   492→            <Button
+   493→   493→              variant="outline"
+   494→   494→              className="border-white/20 bg-white/5 text-white hover:bg-white/10"
+   495→   495→              onClick={handleUndo}
+   496→   496→            >
+   497→   497→              🔄 Undo
+   498→   498→            </Button>
+   499→   499→          )}
+   500→   500→          <Button
+   501→   501→            onClick={handleSubmit}
+   502→   502→            disabled={!hasAny || store.attemptsLeft <= 0}
+   503→   503→            className="rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-8 py-5 font-bold text-white shadow-lg shadow-emerald-500/20 transition-all hover:scale-105 hover:shadow-xl disabled:opacity-40 disabled:hover:scale-100"
+   504→   504→          >
+   505→   505→            ✅ Submit Mix ({store.attemptsLeft} left)
+   506→   506→          </Button>
+   507→   507→        </div>
+   508→   508→      </div>
+   509→   509→    </motion.div>
+   510→   510→  );
+   511→   511→}
+   512→   512→
+   513→   513→/* ==================================================================
+   514→   514→   4. LEVEL RESULT
+   515→   515→   ================================================================== */
+   516→   516→
+   517→   517→function LevelResult() {
+   518→   518→  const { results, currentLevel, setScreen, nextLevel } = useGameStore();
+   519→   519→  const result = results[results.length - 1];
+   520→   520→  if (!result) return null;
+   521→   521→  const level = LEVELS[currentLevel];
+   522→   522→  const isLast = currentLevel >= LEVELS.length - 1;
+   523→   523→  return (
+   524→   524→    <motion.div
+   525→   525→      className="flex min-h-screen flex-col items-center justify-center px-4 text-center"
+   526→   526→      initial={{ opacity: 0 }}
+   527→   527→      animate={{ opacity: 1 }}
+   528→   528→      exit={{ opacity: 0 }}
+   529→   529→    >
+   530→   530→      {/* confetti-like bg */}
+   531→   531→      {result.passed && (
+   532→   532→        <div className="pointer-events-none absolute inset-0">
+   533→   533→          {Array.from({ length: 20 }).map((_, i) => (
+   534→   534→            <motion.div
+   535→   535→              key={i}
+   536→   536→              className="absolute h-2 w-2 rounded-full"
+   537→   537→              style={{
+   538→   538→                backgroundColor: ['#f43f5e', '#a855f7', '#3b82f6', '#22c55e', '#eab308', '#f97316'][i % 6],
+   539→   539→                left: `${Math.random() * 100}%`,
+   540→   540→                top: `-5%`,
+   541→   541→              }}
+   542→   542→              initial={{ y: 0, opacity: 1, scale: 1 }}
+   543→   543→              animate={{
+   544→   544→                y: typeof window !== 'undefined' ? window.innerHeight + 50 : 800,
+   545→   545→                opacity: 0,
+   546→   546→                scale: 0,
+   547→   547→                rotate: Math.random() * 360,
+   548→   548→              }}
+   549→   549→              transition={{
+   550→   550→                duration: 2 + Math.random() * 2,
+   551→   551→                repeat: Infinity,
+   552→   552→                repeatDelay: Math.random() * 3,
+   553→   553→                delay: Math.random() * 2,
+   554→   554→              }}
+   555→   555→            />
+   556→   556→          )
+   557→   557→        )}
+   558→   558→        </div>
+   559→   559→      )}
+   560→   560→
+   561→   561→      <motion.div
+   562→   562→        initial={{ scale: 0.5, opacity: 0 }}
+   563→   563→        animate={{ scale: 1, opacity: 1 }}
+   564→   564→        transition={{ type: 'spring', stiffness: 200, damping: 15 }}
+   565→   565→        className="relative z-10"
+   566→   566→      >
+   567→   567→        <div className="mb-4 text-5xl">{result.passed ? '🎉' : '😅'}</div>
+   568→   568→        <h2 className="mb-2 text-3xl font-bold text-white">
+   569→   569→          {result.passed ? 'Color Matched!' : 'Not Quite...'}
+   570→   570→        </h2>
+   571→   571→        <p className="mb-6 text-white/50">
+   572→   572→          {result.passed
+   573→   573→            ? `${result.stars === 3 ? 'Perfect' : 'Good'} match on ${level.targetName}!`
+   574→   574→            : `The target was ${level.targetName}. Keep practicing!`}
+   575→   575→        </p>
+   576→   576→      </motion.div>
+   577→   577→
+   578→   578→      <motion.div
+   579→   579→        initial={{ y: 30, opacity: 0 }}
+   580→   580→        animate={{ y: 0, opacity: 1 }}
+   581→   581→        transition={{ delay: 0.3 }}
+   582→   582→        className="relative z-10 mb-6"
+   583→   583→      >
+   584→   584→        <Stars count={result.stars} size={40} />
+   585→   585→      </motion.div>
+   586→   586→
+   587→   587→      <motion.div
+   588→   588→        initial={{ y: 30, opacity: 0 }}
+   589→   589→        animate={{ y: 0, opacity: 1 }}
+   590→   590→        transition={{ delay: 0.5 }}
+   591→   591→        className="relative z-10 mb-8 grid grid-cols-2 gap-4"
+   592→   592→      >
+   593→   593→        <Card className="border-white/10 bg-white/5">
+   594→   594→          <CardContent className="p-4 text-center">
+   595→   595→            <div className="text-2xl font-bold text-white">{Math.round(result.accuracy)}%</div>
+   596→   596→            <div className="text-xs text-white/50">Accuracy</div>
+   597→   597→          </CardContent>
+   598→   598→        </Card>
+   599→   599→        <Card className="border-white/10 bg-white/5">
+   600→   600→          <CardContent className="p-4 text-center">
+   601→   601→            <div className="text-2xl font-bold text-amber-300">+{result.score}</div>
+   602→   602→            <div className="text-xs text-white/50">Points</div>
+   603→   603→          </CardContent>
+   604→   604→        </Card>
+   605→   605→      </motion.div>
+   606→   606→
+   607→   607→      <motion.div
+   608→   608→        initial={{ y: 20, opacity: 0 }}
+   609→   609→        animate={{ y: 0, opacity: 1 }}
+   610→   610→        transition={{ delay: 0.7 }}
+   611→   611→        className="relative z-10 flex flex-col items-center gap-3"
+   612→   612→      >
+   613→   613→        <Button
+   614→   614→          onClick={() => {
+   615→   615→            if (isLast) {
+   616→   616→              setScreen('gameOver');
+   617→   617→            } else {
+   618→   618→              nextLevel();
+   619→   619→            }
+   620→   620→          }}
+   621→   621→          size="lg"
+   622→   622→          className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-10 py-5 font-bold text-white shadow-lg shadow-violet-500/30 hover:scale-105"
+   623→   623→        >
+   624→   624→          {isLast ? '🏆 See Results' : '➡️ Next Level'}
+   625→   625→        </Button>
+   626→   626→
+   627→   627→        {/* If failed, offer to retry (restart same level) */
+   628→   628→        !result.passed && (
+   629→   629→          <Button
+   630→   630→            variant="outline"
+   631→   631→            className="border-white/20 bg-white/5 text-white hover:bg-white/10"
+   632→   632→            onClick={() => useGameStore.getState().startLevel(currentLevel)}
+   633→   633→          >
+   634→   634→            🔄 Retry Level
+   635→   635→          </Button>
+   636→   636→        )}
+   637→   637→      </motion.div>
+   638→   638→    </motion.div>
+   639→   639→  );
+   640→   640→}
+   641→   641→
+   642→   642→/* ==================================================================
+   643→   643→   5. GAME OVER / FINAL RESULTS
+   644→   644→   ================================================================== */
+   645→   645→
+   646→   646→function GameOver() {
+   647→   647→  const { results, totalPoints, restartGame } = useGameStore();
+   648→   648→  const totalStars = results.reduce((s, r) => s + r.stars, 0);
+   649→   649→  const passedCount = results.filter((r) => r.passed).length;
+   650→   650→  const avgAccuracy =
+   651→   651→    results.length > 0
+   652→   652→      ? Math.round(results.reduce((s, r) => s + r.accuracy, 0) / results.length)
+   653→   653→      : 0;
+   654→   654→
+   655→   655→  const grade =
+   656→   656→    totalStars >= 25 ? 'S' :
+   657→   657→    totalStars >= 20 ? 'A' :
+   658→   658→    totalStars >= 15 ? 'B' :
+   659→   659→    totalStars >= 10 ? 'C' :
+   660→   660→    totalStars >= 5 ? 'D' : 'F';
+   661→   661→
+   662→   662→  const gradeColors: Record<string, string> = {
+   663→   663→    S: 'from-yellow-400 to-amber-500',
+   664→   664→    A: 'from-emerald-400 to-green-500',
+   665→   665→    B: 'from-blue-400 to-cyan-500',
+   666→   666→    C: 'from-purple-400 to-violet-500',
+   667→   667→    D: 'from-orange-400 to-red-500',
+   668→   668→    F: 'from-gray-400 to-gray-500',
+   669→   669→  };
+   670→   670→
+   671→   671→  return (
+   672→   672→    <motion.div
+   673→   673→      className="flex min-h-screen flex-col items-center justify-center px-4 py-8 text-center"
+   674→   674→      initial={{ opacity: 0 }}
+   675→   675→      animate={{ opacity: 1 }}
+   676→   676→      exit={{ opacity: 0 }}
+   677→   677→    >
+   678→   678→      <motion.div
+   679→   679→        initial={{ scale: 0, rotate: -180 }}
+   680→   680→        animate={{ scale: 1, rotate: 0 }}
+   681→   681→        transition={{ type: 'spring', stiffness: 150, damping: 12 }}
+   682→   682→        className="mb-6 text-6xl"
+   683→   683→      >
+   684→   684→        🏆
+   685→   685→      </motion.div>
+   686→   686→
+   687→   687→      <motion.h1
+   688→   688→        className="mb-2 text-4xl font-extrabold text-white"
+   689→   689→        initial={{ opacity: 0, y: 20 }}
+   690→   690→        animate={{ opacity: 1, y: 0 }}
+   691→   691→        transition={{ delay: 0.2 }}
+   692→   692→      >
+   693→   693→        Game Complete!
+   694→   694→      </motion.h1>
+   695→   695→
+   696→   696→      <motion.p
+   697→   697→        className="mb-8 text-white/50"
+   698→   698→        initial={{ opacity: 0 }}
+   699→   699→        animate={{ opacity: 1 }}
+   700→   700→        transition={{ delay: 0.3 }}
+   701→   701→      >
+   702→   702→        Here&apos;s how you did across all 10 levels
+   703→   703→      </motion.p>
+   704→   704→
+   705→   705→      {/* Grade badge */}
+   706→   706→      <motion.div
+   707→   707→        initial={{ scale: 0 }}
+   708→   708→        animate={{ scale: 1 }}
+   709→   709→        transition={{ type: 'spring', stiffness: 300, damping: 15, delay: 0.4 }}
+   710→   710→        className="mb-8"
+   711→   711→      >
+   712→   712→        <div
+   713→   713→          className={`flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br ${gradeColors[grade]} text-4xl font-black text-white shadow-lg`}
+   714→   714→        >
+   715→   715→          {grade}
+   716→   716→        </div>
+   717→   717→      </motion.div>
+   718→   718→
+   719→   719→      {/* Stats grid */}
+   720→   720→      <motion.div
+   721→   721→        className="mb-8 grid w-full max-w-sm grid-cols-2 gap-3"
+   722→   722→        initial={{ opacity: 0, y: 20 }}
+   723→   723→        animate={{ opacity: 1, y: 0 }}
+   724→   724→        transition={{ delay: 0.5 }}
+   725→   725→      >
+   726→   726→        <Card className="border-white/10 bg-white/5">
+   727→   727→          <CardContent className="p-4 text-center">
+   728→   728→            <div className="text-2xl font-bold text-amber-300">{totalPoints}</div>
+   729→   729→            <div className="text-xs text-white/50">Total Points</div>
+   730→   730→          </CardContent>
+   731→   731→        </Card>
+   732→   732→        <Card className="border-white/10 bg-white/5">
+   733→   733→          <CardContent className="p-4 text-center">
+   734→   734→            <div className="text-2xl font-bold text-white">{totalStars}/30</div>
+   735→   735→            <div className="text-xs text-white/50">Stars Earned</div>
+   736→   736→          </CardContent>
+   737→   737→        </Card>
+   738→   738→        <Card className="border-white/10 bg-white/5">
+   739→   739→          <CardContent className="p-4 text-center">
+   740→   740→            <div className="text-2xl font-bold text-emerald-300">{passedCount}/10</div>
+   741→   741→            <div className="text-xs text-white/50">Levels Passed</div>
+   742→   742→          </CardContent>
+   743→   743→        </Card>
+   744→   744→        <Card className="border-white/10 bg-white/5">
+   745→   745→          <CardContent className="p-4 text-center">
+   746→   746→            <div className="text-2xl font-bold text-blue-300">{avgAccuracy}%</div>
+   747→   747→            <div className="text-xs text-white/50">Avg. Accuracy</div>
+   748→   748→          </CardContent>
+   749→   749→        </Card>
+   750→   750→      </motion.div>
+   751→   751→
+   752→   752→      {/* Per-level breakdown */}
+   753→   753→      <motion.div
+   754→   754→        className="mb-8 w-full max-w-sm"
+   755→   755→        initial={{ opacity: 0 }}
+   756→   756→        animate={{ opacity: 1 }}
+   757→   757→        transition={{ delay: 0.7 }}
+   758→   758→      >
+   759→   759→        <h3 className="mb-3 text-sm font-semibold text-white/60">Level Breakdown</h3>
+   760→   760→        <div className="flex flex-col gap-2">
+   761→   761→          {LEVELS.map((lv, i) => {
+   762→   762→            const r = results.find((res) => res.levelId === lv.id);
+   763→   763→            return (
+   764→   764→              <div
+   765→   765→                key={lv.id}
+   766→   766→                className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2"
+   767→   767→              >
+   768→   768→                <div
+   769→   769→                  className="h-5 w-5 rounded-md"
+   770→   770→                  style={{ backgroundColor: rgbToCSS(lv.target) }}
+   771→   771→                />
+   772→   772→                <span className="flex-1 text-xs text-white/60">Lv.{lv.id} {lv.targetName}</span>
+   773→   773→                {r ? (
+   774→   774→                  <>
+   775→   775→                    <Stars count={r.stars} size={14} />
+   776→   776→                    <span className={`text-xs font-medium ${r.passed ? 'text-emerald-400' : 'text-red-400'}`}>
+   777→   777→                      {r.passed ? `+${r.score}` : '✗'}
+   778→   778→                    </span>
+   779→   779→                  </>
+   780→   780→                ) : (
+   781→   781→                  <span className="text-xs text-white/30">—</span>
+   782→   782→                )}
+   783→   783→              </div>
+   784→   784→            );
+   785→   785→          })}
+   786→   786→        </div>
+   787→   787→      </motion.div>
+   788→   788→
+   789→   789→      <motion.div
+   790→   790→        initial={{ opacity: 0, y: 20 }}
+   791→   791→        animate={{ opacity: 1, y: 0 }}
+   792→   792→        transition={{ delay: 0.9 }}
+   793→   793→      >
+   794→   794→        <Button
+   795→   795→          onClick={restartGame}
+   796→   796→          size="lg"
+   797→   797→          className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-10 py-5 font-bold text-white shadow-lg shadow-violet-500/30 hover:scale-105"
+   798→   798→        >
+   799→   799→          🔄 Play Again
+   800→   800→        </Button>
+   801→   801→      </motion.div>
+   802→   802→    </motion.div>
+   803→   803→  );
+   804→   804→}
+   805→   805→
+   806→   806→/* ==================================================================
+   807→   807→   MAIN EXPORT — Screen Router
+   808→   808→   ================================================================== */
+   809→   809→
+   810→   810→export default function Game() {
+   811→   811→  const screen = useGameStore((s) => s.screen);
+   812→   812→
+   813→   813→  return (
+   814→   814→    <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
+   815→   815→      <AnimatePresence mode="wait">
+   816→   816→        {screen === 'title' && <TitleScreen key="title" />}
+   817→   817→        {screen === 'levelIntro' && <LevelIntro key="levelIntro" />}
+   818→   818→        {screen === 'playing' && <GameBoard key="playing" />}
+   819→   819→        {screen === 'levelResult' && <LevelResult key="levelResult" />}
+   820→   820→        {screen === 'gameOver' && <GameOver key="gameOver" />}
+   821→   821→      </AnimatePresence>
+   822→   822→    </div>
+   823→   823→  );
+   824→   824→}
+   825→   825→
