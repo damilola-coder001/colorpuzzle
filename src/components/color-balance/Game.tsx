@@ -422,7 +422,7 @@ function GameBoard() {
         {/* Hint panel */}
         <AnimatePresence>
           {showHint && level.hint && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mb-4 overflow-hidden">
+            <motion.div key="hint" initial={{ opacity: 0, scaleY: 0.95 }} animate={{ opacity: 1, scaleY: 1 }} exit={{ opacity: 0, scaleY: 0.95 }} className="mb-4 origin-top">
               <Card className="border-amber-500/30 bg-amber-500/10">
                 <CardContent className="p-3">
                   <p className="mb-1 text-sm font-semibold text-amber-300">💡 Hint</p>
@@ -443,7 +443,7 @@ function GameBoard() {
             </motion.div>
           )}
           {showAnalyzer && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mb-4 overflow-hidden">
+            <motion.div key="analyzer" initial={{ opacity: 0, scaleY: 0.95 }} animate={{ opacity: 1, scaleY: 1 }} exit={{ opacity: 0, scaleY: 0.95 }} className="mb-4 origin-top">
               <Card className="border-cyan-500/30 bg-cyan-500/10">
                 <CardContent className="p-3">
                   <p className="mb-2 text-sm font-semibold text-cyan-300">🔍 Color Analyzer</p>
@@ -513,6 +513,7 @@ function GameBoard() {
         <AnimatePresence>
           {hasAny && accuracy >= 90 && (
             <motion.div
+              key="winZone"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
