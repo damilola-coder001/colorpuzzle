@@ -199,7 +199,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const result: LevelResult = {
       levelId: level.id,
       accuracy,
-      score: passed ? score : Math.round(score * 0.3),
+      score: passed ? score : 0,
       stars: passed ? stars : 0,
       attemptsUsed: level.maxAttempts - state.attemptsLeft + 1,
       passed,
