@@ -685,6 +685,9 @@ function GameOver() {
   const results = useGameStore((s) => s.results);
   const totalPoints = useGameStore((s) => s.totalPoints);
   const restartGame = useGameStore((s) => s.restartGame);
+  const getElapsedTime = useGameStore((s) => s.getElapsedTime);
+
+  const totalTime = getElapsedTime();
 
   const totalStars = results.reduce((s, r) => s + r.stars, 0);
   const passedCount = results.filter((r) => r.passed).length;
@@ -786,6 +789,12 @@ function GameOver() {
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-blue-300">{avgAccuracy}%</div>
             <div className="text-xs text-white/50">Avg. Accuracy</div>
+          </CardContent>
+        </Card>
+        <Card className="col-span-2 border-white/10 bg-white/5">
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-purple-300">⏱ {totalTime}</div>
+            <div className="text-xs text-white/50">Total Time</div>
           </CardContent>
         </Card>
       </motion.div>

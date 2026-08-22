@@ -50,7 +50,7 @@ interface GameState {
 
   extraAttemptsAdded: number;
 
-  // Hint / analyzer / auto-solve used this level
+  // Hint / auto-solve used this level
   hintUsed: boolean;
   autoSolveUsed: boolean;
   setHintUsed: (v: boolean) => void;
@@ -62,6 +62,11 @@ interface GameState {
   // Computed helpers
   getAccuracy: () => number;
   getDistance: () => number;
+
+  // Timer
+  gameStartTime: number | null;
+  gameEndTime: number | null;
+  getElapsedTime: () => string;
 
   // Level lifecycle
   startLevel: (levelIndex: number) => void;
@@ -80,6 +85,13 @@ function buildEmptyQuantities(available: string[]): Record<string, number> {
   const q: Record<string, number> = {};
   for (const id of available) q[id] = 0;
   return q;
+}
+
+function formatElapsed(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 // ---------- Store ----------
@@ -150,6 +162,16 @@ export const useGameStore = create<GameState>((set, get) => ({
     return colorDistance(state.currentMix, level.target);
   },
 
+  // Timer
+  gameStartTime: null,
+  gameEndTime: null,
+  getElapsedTime: () => {
+    const { gameStartTime, gameEndTime } = get();
+    const end = gameEndTime ?? Date.now();
+    if (!gameStartTime) return '0:00';
+    return formatElapsed(end - gameStartTime);
+  },
+
   // Level lifecycle
   startLevel: (levelIndex) => {
     const level = LEVELS[levelIndex];
@@ -161,8 +183,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       results: filtered,
       quantities: buildEmptyQuantities(level.available),
       currentMix: { r: 255, g: 255, b: 255 },
-      // Only reset attempts when starting a fresh game from level 0
-      ...(levelIndex === 0 ? { attemptsLeft: 5 } : {}),
+      // Only reset attempts & start timer when starting a fresh game from level 0
+      ...(levelIndex === 0 ? { attemptsLeft: 5, gameStartTime: Date.now(), gameEndTime: null } : {}),
       extraAttemptsAdded: 0,
       hintUsed: false,
       autoSolveUsed: false,
@@ -215,7 +237,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const state = get();
     const next = state.currentLevel + 1;
     if (next >= LEVELS.length) {
-      set({ screen: 'gameOver' });
+      set({ screen: 'gameOver', gameEndTime: Date.now() });
     } else {
       state.startLevel(next);
     }
@@ -233,6 +255,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       hintUsed: false,
       autoSolveUsed: false,
       extraAttemptsAdded: 0,
+      gameStartTime: null,
+      gameEndTime: null,
     });
   },
 
