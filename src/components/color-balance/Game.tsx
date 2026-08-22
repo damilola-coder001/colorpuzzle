@@ -649,28 +649,45 @@ function LevelResult() {
         transition={{ delay: 0.7 }}
         className="relative z-10 flex flex-col items-center gap-3"
       >
-        <Button
-          onClick={() => {
-            if (isLast) {
-              setScreen('gameOver');
-            } else {
-              nextLevel();
-            }
-          }}
-          size="lg"
-          className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-10 py-5 font-bold text-white shadow-lg shadow-violet-500/30 hover:scale-105"
-        >
-          {isLast ? '🏆 See Results' : '➡️ Next Level'}
-        </Button>
+        {result.passed && (
+          <Button
+            onClick={() => {
+              if (isLast) {
+                setScreen('gameOver');
+              } else {
+                nextLevel();
+              }
+            }}
+            size="lg"
+            className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-10 py-5 font-bold text-white shadow-lg shadow-violet-500/30 hover:scale-105"
+          >
+            {isLast ? '🏆 See Results' : '➡️ Next Level'}
+          </Button>
+        )}
 
         {!result.passed && attemptsLeft > 0 && (
-          <Button
-            variant="outline"
-            className="border-white/20 bg-white/5 text-white hover:bg-white/10"
-            onClick={() => retryLevel()}
-          >
-            🔄 Try Again ({attemptsLeft} left)
-          </Button>
+          <>
+            <Button
+              onClick={() => {
+                if (isLast) {
+                  setScreen('gameOver');
+                } else {
+                  nextLevel();
+                }
+              }}
+              size="lg"
+              className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-10 py-5 font-bold text-white shadow-lg shadow-violet-500/30 hover:scale-105"
+            >
+              {isLast ? '🏆 See Results' : '➡️ Next Level'}
+            </Button>
+            <Button
+              variant="outline"
+              className="border-white/20 bg-white/5 text-white hover:bg-white/10"
+              onClick={() => retryLevel()}
+            >
+              🔄 Try Again ({attemptsLeft} left)
+            </Button>
+          </>
         )}
 
         {!result.passed && attemptsLeft <= 0 && (
