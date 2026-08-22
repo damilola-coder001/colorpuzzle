@@ -165,7 +165,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       results: filtered,
       quantities: buildEmptyQuantities(level.available),
       currentMix: { r: 255, g: 255, b: 255 },
-      attemptsLeft: level.maxAttempts,
+      // Only reset attempts when starting a fresh game from level 0
+      ...(levelIndex === 0 ? { attemptsLeft: 5 } : {}),
       extraAttemptsAdded: 0,
       hintUsed: false,
       analyzerUsed: false,
