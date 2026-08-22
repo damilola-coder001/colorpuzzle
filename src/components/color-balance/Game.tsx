@@ -471,7 +471,7 @@ function GameBoard() {
 
         {/* Win zone indicator */}
         <AnimatePresence>
-          {hasAny && accuracy >= 90 && (
+          {hasAny && Math.round(accuracy) >= 90 && (
             <motion.div
               key="winZone"
               initial={{ opacity: 0, y: -10 }}
@@ -492,12 +492,12 @@ function GameBoard() {
             onClick={handleSubmit}
             disabled={!hasAny}
             className={`rounded-full px-8 py-5 font-bold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl disabled:opacity-40 disabled:hover:scale-100 ${
-              accuracy >= 90
+              Math.round(accuracy) >= 90
                 ? 'bg-gradient-to-r from-emerald-400 to-green-400 shadow-emerald-500/40 animate-pulse'
                 : 'bg-gradient-to-r from-emerald-500 to-teal-500 shadow-emerald-500/20'
             }`}
           >
-            {accuracy >= 90 ? '✅ Submit to Pass!' : '✅ Submit Mix'}
+            {Math.round(accuracy) >= 90 ? '✅ Submit to Pass!' : '✅ Submit Mix'}
           </Button>
         </div>
       </div>

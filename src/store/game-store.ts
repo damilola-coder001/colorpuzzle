@@ -189,7 +189,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       usedIngredients,
     );
 
-    const passed = accuracy >= 90;
+    const passed = Math.round(accuracy) >= 90;
 
     if (!passed) state.useAttempt();
 
