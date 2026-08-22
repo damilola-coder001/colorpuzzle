@@ -683,12 +683,22 @@ function LevelResult() {
             <div className="px-4 py-3 text-center text-sm font-semibold text-red-300">
               No attempts remaining!
             </div>
-            <Button
-              className="w-full rounded-none border-0 bg-gradient-to-r from-red-600 to-orange-600 py-4 text-lg font-bold text-white shadow-lg hover:from-red-500 hover:to-orange-500"
-              onClick={() => restartGame()}
-            >
-              🔄 Restart from Beginning
-            </Button>
+            <div className="flex flex-col gap-2 p-2">
+              {!isLast && (
+                <Button
+                  className="w-full rounded-xl border-0 bg-gradient-to-r from-violet-500 to-fuchsia-500 py-3 text-base font-bold text-white shadow-lg hover:from-violet-400 hover:to-fuchsia-400"
+                  onClick={() => nextLevel()}
+                >
+                  ➡️ Next Level
+                </Button>
+              )}
+              <Button
+                className="w-full rounded-xl border-0 bg-gradient-to-r from-red-600 to-orange-600 py-3 text-base font-bold text-white shadow-lg hover:from-red-500 hover:to-orange-500"
+                onClick={() => restartGame()}
+              >
+                🔄 Restart from Beginning
+              </Button>
+            </div>
           </motion.div>
         )}
       </motion.div>
