@@ -674,13 +674,22 @@ function LevelResult() {
         )}
 
         {!result.passed && attemptsLeft <= 0 && (
-          <Button
-            variant="outline"
-            className="border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20"
-            onClick={() => restartGame()}
+          <motion.div
+            initial={{ opacity: 0, y: 30, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.2 }}
+            className="w-full max-w-sm overflow-hidden rounded-2xl border border-red-500/40 bg-gradient-to-r from-red-600/20 to-orange-600/20 backdrop-blur-md"
           >
-            ⚠️ Restart from Beginning
-          </Button>
+            <div className="px-4 py-3 text-center text-sm font-semibold text-red-300">
+              No attempts remaining!
+            </div>
+            <Button
+              className="w-full rounded-none border-0 bg-gradient-to-r from-red-600 to-orange-600 py-4 text-lg font-bold text-white shadow-lg hover:from-red-500 hover:to-orange-500"
+              onClick={() => restartGame()}
+            >
+              🔄 Restart from Beginning
+            </Button>
+          </motion.div>
         )}
       </motion.div>
     </motion.div>
