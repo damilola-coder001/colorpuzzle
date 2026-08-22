@@ -196,7 +196,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const passed = accuracy >= 90;
 
-    state.useAttempt();
+    if (!passed) state.useAttempt();
 
     const result: LevelResult = {
       levelId: level.id,
