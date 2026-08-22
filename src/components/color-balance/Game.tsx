@@ -450,12 +450,21 @@ function GameBoard() {
                         ['g', 'Green', 'bg-green-500/20', 'text-green-300'],
                         ['b', 'Blue', 'bg-blue-500/20', 'text-blue-300'],
                       ] as const
-                    ).map(([ch, name, bg, tc]) => (
-                      <div key={ch} className={`rounded-lg ${bg} p-2 text-center`}>
-                        <div className={`text-lg font-bold ${tc}`}>{level.target[ch as keyof RGB]}</div>
-                        <div className={`text-[10px] ${tc} opacity-60`}>{name}</div>
-                      </div>
-                    ))}
+                    ).map(([ch, name, bg, tc]) => {
+                      const target = level.target[ch as keyof RGB];
+                      const current = currentMix[ch as keyof RGB];
+                      const diff = target - current;
+                      return (
+                        <div key={ch} className={`rounded-lg ${bg} p-2 text-center`}>
+                          <div className={`text-[10px] ${tc} opacity-60`}>{name}</div>
+                          <div className={`text-base font-bold ${tc}`}>{current}</div>
+                          <div className="text-[10px] text-white/40">→ {target}</div>
+                          <div className={`text-[11px] font-semibold ${diff === 0 ? 'text-emerald-400' : Math.abs(diff) <= 15 ? 'text-amber-400' : 'text-red-400'}`}>
+                            {diff === 0 ? '✓' : diff > 0 ? `↑+${diff}` : `↓${diff}`}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                   <button onClick={() => setShowAnalyzer(false)} className="mt-2 text-xs text-white/40 hover:text-white/60">Dismiss</button>
                 </CardContent>
