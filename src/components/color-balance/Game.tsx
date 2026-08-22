@@ -178,6 +178,7 @@ function TitleScreen() {
 
 function LevelIntro() {
   const currentLevel = useGameStore((s) => s.currentLevel);
+  const attemptsLeft = useGameStore((s) => s.attemptsLeft);
   const setScreen = useGameStore((s) => s.setScreen);
   const level = LEVELS[currentLevel];
 
@@ -221,7 +222,7 @@ function LevelIntro() {
         transition={{ delay: 1.2 }}
       >
         {level.available.length} ingredient{level.available.length > 1 ? 's' : ''} available &bull;{' '}
-        {level.maxAttempts} attempts
+        {attemptsLeft} attempt{attemptsLeft !== 1 ? 's' : ''} remaining
       </motion.p>
     </motion.div>
   );
