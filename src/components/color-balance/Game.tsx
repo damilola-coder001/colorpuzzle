@@ -234,19 +234,19 @@ function LevelIntro() {
 function ShopContent({
   onBuyHint,
   onBuyAnalyzer,
-  onBuyExtraAttempt,
+  onBuyAutoSolve,
   hintUsed,
   analyzerUsed,
+  autoSolveUsed,
 }: {
   onBuyHint: () => void;
   onBuyAnalyzer: () => void;
-  onBuyExtraAttempt: () => void;
+  onBuyAutoSolve: () => void;
   hintUsed: boolean;
   analyzerUsed: boolean;
+  autoSolveUsed: boolean;
 }) {
   const totalPoints = useGameStore((s) => s.totalPoints);
-  const inventory = useGameStore((s) => s.inventory);
-  const undoCount = inventory['undo'] ?? 0;
 
   return (
     <div className="flex flex-col gap-3 pt-2">
@@ -254,12 +254,13 @@ function ShopContent({
         const disabled =
           totalPoints < item.cost ||
           (item.id === 'hint' && hintUsed) ||
-          (item.id === 'analyzer' && analyzerUsed);
+          (item.id === 'analyzer' && analyzerUsed) ||
+          (item.id === 'auto_solve' && autoSolveUsed);
 
         const extra =
-          item.id === 'undo' ? ` (have ${undoCount})` :
           item.id === 'hint' && hintUsed ? ' (used this level)' :
           item.id === 'analyzer' && analyzerUsed ? ' (used this level)' :
+          item.id === 'auto_solve' && autoSolveUsed ? ' (used this level)' :
           '';
 
         return (
@@ -273,7 +274,7 @@ function ShopContent({
               onClick={() => {
                 if (item.id === 'hint') onBuyHint();
                 else if (item.id === 'analyzer') onBuyAnalyzer();
-                else if (item.id === 'extra_attempt') onBuyExtraAttempt();
+                else if (item.id === 'auto_solve') onBuyAutoSolve();
               }}
               className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
                 disabled
@@ -308,12 +309,9 @@ function GameBoard() {
   const totalPoints = useGameStore((s) => s.totalPoints);
   const hintUsed = useGameStore((s) => s.hintUsed);
   const analyzerUsed = useGameStore((s) => s.analyzerUsed);
-  const inventory = useGameStore((s) => s.inventory);
-  const previousQuantities = useGameStore((s) => s.previousQuantities);
+  const autoSolveUsed = useGameStore((s) => s.autoSolveUsed);
   const setQuantity = useGameStore((s) => s.setQuantity);
   const submitMix = useGameStore((s) => s.submitMix);
-  const consumeFromInventory = useGameStore((s) => s.consumeFromInventory);
-  const undoQuantities = useGameStore((s) => s.undoQuantities);
   const buyItem = useGameStore((s) => s.buyItem);
 
   const level = LEVELS[currentLevel];
@@ -323,19 +321,15 @@ function GameBoard() {
   const dist = colorDistance(currentMix, level.target);
   const accuracy = accuracyFromDistance(dist);
   const hasAny = Object.values(quantities).some((v) => v > 0);
-  const canUndo = (inventory['undo'] ?? 0) > 0 && !!previousQuantities;
 
   const [showShop, setShowShop] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [showAnalyzer, setShowAnalyzer] = useState(false);
 
   const handleSubmit = () => submitMix();
-  const handleUndo = () => {
-    if (consumeFromInventory('undo')) undoQuantities();
-  };
   const handleBuyHint = () => { if (buyItem('hint')) setShowHint(true); };
   const handleBuyAnalyzer = () => { if (buyItem('analyzer')) setShowAnalyzer(true); };
-  const handleBuyExtraAttempt = () => buyItem('extra_attempt');
+  const handleBuyAutoSolve = () => buyItem('auto_solve');
 
   const accuracyColor =
     accuracy >= 85 ? '#22c55e' : accuracy >= 60 ? '#eab308' : accuracy >= 30 ? '#f97316' : '#ef4444';
@@ -365,9 +359,10 @@ function GameBoard() {
               <ShopContent
                 onBuyHint={handleBuyHint}
                 onBuyAnalyzer={handleBuyAnalyzer}
-                onBuyExtraAttempt={handleBuyExtraAttempt}
+                onBuyAutoSolve={handleBuyAutoSolve}
                 hintUsed={hintUsed}
                 analyzerUsed={analyzerUsed}
+                autoSolveUsed={autoSolveUsed}
               />
             </DialogContent>
           </Dialog>
@@ -528,15 +523,6 @@ function GameBoard() {
 
         {/* Action buttons */}
         <div className="flex flex-wrap items-center justify-center gap-3">
-          {canUndo && (
-            <Button
-              variant="outline"
-              className="border-white/20 bg-white/5 text-white hover:bg-white/10"
-              onClick={handleUndo}
-            >
-              🔄 Undo
-            </Button>
-          )}
           <Button
             onClick={handleSubmit}
             disabled={!hasAny || attemptsLeft <= 0}

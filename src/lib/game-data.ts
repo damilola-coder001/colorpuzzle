@@ -66,29 +66,22 @@ export const SHOP_ITEMS: ShopItem[] = [
     id: 'hint',
     name: 'Hint',
     description: 'Reveals which ingredients to use and rough proportions',
-    cost: 20,
+    cost: 50,
     emoji: '💡',
   },
   {
     id: 'analyzer',
     name: 'Color Analyzer',
     description: 'Shows the RGB breakdown of the target color',
-    cost: 30,
+    cost: 80,
     emoji: '🔍',
   },
   {
-    id: 'extra_attempt',
-    name: 'Extra Attempt',
-    description: 'Get +1 attempt for the current level',
-    cost: 25,
-    emoji: '➕',
-  },
-  {
-    id: 'undo',
-    name: 'Undo',
-    description: 'Revert your last mix adjustment (one-time use per level)',
-    cost: 15,
-    emoji: '🔄',
+    id: 'auto_solve',
+    name: 'Auto Solve',
+    description: 'Automatically finds the best mix for this level',
+    cost: 250,
+    emoji: '🤖',
   },
 ];
 
@@ -283,6 +276,58 @@ export function calculateScore(
   else if (accuracy >= 90) stars = 1;
 
   return { score: Math.min(total, 180), stars };
+}
+
+/**
+ * Auto-solve: finds ingredient quantities that minimize distance to the target.
+ * Uses a random-restart hill-climbing approach for robustness.
+ */
+export function autoSolve(
+  target: RGB,
+  available: string[],
+): Record<string, number> {
+  let bestQ: Record<string, number> = {};
+  let bestDist = Infinity;
+
+  for (let restart = 0; restart < 200; restart++) {
+    // Random starting quantities (1–100 per ingredient)
+    const q: Record<string, number> = {};
+    for (const id of available) q[id] = Math.floor(Math.random() * 100) + 1;
+
+    let curDist = colorDistance(mixColors(q), target);
+    let improved = true;
+    let iterations = 0;
+
+    while (improved && iterations < 300) {
+      improved = false;
+      iterations++;
+
+      // Try nudging each ingredient by ±5, ±2, ±1
+      for (const id of available) {
+        for (const delta of [-5, -2, -1, 1, 2, 5]) {
+          const next = Math.max(0, Math.min(100, q[id] + delta));
+          if (next === q[id] && next !== 0) continue;
+          const candidate = { ...q, [id]: next };
+          const d = colorDistance(mixColors(candidate), target);
+          if (d < curDist) {
+            q[id] = next;
+            curDist = d;
+            improved = true;
+          }
+        }
+      }
+    }
+
+    if (curDist < bestDist) {
+      bestDist = curDist;
+      bestQ = { ...q };
+    }
+
+    // Early exit if essentially perfect
+    if (bestDist < 1) break;
+  }
+
+  return bestQ;
 }
 
 /** Get a readable accuracy label */

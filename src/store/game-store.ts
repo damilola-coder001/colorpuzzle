@@ -8,6 +8,7 @@ import {
   colorDistance,
   accuracyFromDistance,
   calculateScore,
+  autoSolve,
 } from '@/lib/game-data';
 
 // ---------- Types ----------
@@ -29,14 +30,10 @@ interface GameState {
   currentLevel: number;       // 0-indexed into LEVELS
   setCurrentLevel: (l: number) => void;
 
-  // Points & inventory
+  // Points
   totalPoints: number;
   addPoints: (n: number) => void;
   spendPoints: (n: number) => boolean;
-
-  inventory: Record<string, number>;
-  addToInventory: (itemId: string) => void;
-  consumeFromInventory: (itemId: string) => boolean;
 
   // Level results history
   results: LevelResult[];
@@ -53,17 +50,12 @@ interface GameState {
 
   extraAttemptsAdded: number;
 
-  // Hint / analyzer used this level
+  // Hint / analyzer / auto-solve used this level
   hintUsed: boolean;
   analyzerUsed: boolean;
+  autoSolveUsed: boolean;
   setHintUsed: (v: boolean) => void;
   setAnalyzerUsed: (v: boolean) => void;
-
-  // Undo
-  previousQuantities: Record<string, number> | null;
-  savedPrevious: boolean;
-  savePreviousQuantities: () => void;
-  undoQuantities: () => void;
 
   // Current mix result
   currentMix: RGB;
@@ -112,24 +104,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     return true;
   },
 
-  // Inventory
-  inventory: {},
-  addToInventory: (itemId) =>
-    set((s) => ({
-      inventory: { ...s.inventory, [itemId]: (s.inventory[itemId] ?? 0) + 1 },
-    })),
-  consumeFromInventory: (itemId) => {
-    const state = get();
-    const count = state.inventory[itemId] ?? 0;
-    if (count <= 0) return false;
-    set((s) => {
-      const newInv = { ...s.inventory };
-      newInv[itemId] = count - 1;
-      if (newInv[itemId] <= 0) delete newInv[itemId];
-      return { inventory: newInv };
-    });
-    return true;
-  },
+
 
   // Level results
   results: [],
@@ -154,22 +129,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   hintUsed: false,
   analyzerUsed: false,
+  autoSolveUsed: false,
   setHintUsed: (v) => set({ hintUsed: v }),
   setAnalyzerUsed: (v) => set({ analyzerUsed: v }),
-
-  // Undo
-  previousQuantities: null,
-  savedPrevious: false,
-  savePreviousQuantities: () => {
-    const state = get();
-    if (state.savedPrevious) return; // only save once per submit
-    set({ previousQuantities: { ...state.quantities }, savedPrevious: true });
-  },
-  undoQuantities: () => {
-    const state = get();
-    if (!state.previousQuantities) return;
-    set({ quantities: { ...state.previousQuantities }, previousQuantities: null });
-  },
 
   // Current mix
   currentMix: { r: 255, g: 255, b: 255 },
@@ -206,8 +168,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       extraAttemptsAdded: 0,
       hintUsed: false,
       analyzerUsed: false,
-      previousQuantities: null,
-      savedPrevious: false,
+      autoSolveUsed: false,
       screen: 'levelIntro',
     });
   },
@@ -215,9 +176,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   submitMix: () => {
     const state = get();
     const level = LEVELS[state.currentLevel];
-
-    // Save for undo (only first time)
-    state.savePreviousQuantities();
 
     // Compute mix directly from quantities (don't rely on stored currentMix
     // which may be stale if the component computes it locally)
@@ -271,15 +229,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       screen: 'title',
       currentLevel: 0,
       totalPoints: 0,
-      inventory: {},
       results: [],
       quantities: {},
       currentMix: { r: 255, g: 255, b: 255 },
       attemptsLeft: 5,
       hintUsed: false,
       analyzerUsed: false,
-      previousQuantities: null,
-      savedPrevious: false,
+      autoSolveUsed: false,
       extraAttemptsAdded: 0,
     });
   },
@@ -290,19 +246,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) return false;
 
-    // Extra attempt is used immediately
-    if (itemId === 'extra_attempt') {
-      if (!state.spendPoints(item.cost)) return false;
-      set((s) => ({
-        attemptsLeft: s.attemptsLeft + 1,
-        extraAttemptsAdded: s.extraAttemptsAdded + 1,
-      }));
-      return true;
-    }
-
-    // Hint and analyzer are used immediately during gameplay
     if (itemId === 'hint') {
-      if (state.hintUsed) return false; // already used this level
+      if (state.hintUsed) return false;
       if (!state.spendPoints(item.cost)) return false;
       set({ hintUsed: true });
       return true;
@@ -315,10 +260,16 @@ export const useGameStore = create<GameState>((set, get) => ({
       return true;
     }
 
-    // Undo goes to inventory
-    if (itemId === 'undo') {
+    if (itemId === 'auto_solve') {
+      if (state.autoSolveUsed) return false;
       if (!state.spendPoints(item.cost)) return false;
-      state.addToInventory('undo');
+      set({ autoSolveUsed: true });
+      // Run the solver
+      const level = LEVELS[state.currentLevel];
+      const solved = autoSolve(level.target, level.available);
+      const newQ: Record<string, number> = {};
+      for (const id of level.available) newQ[id] = solved[id] ?? 0;
+      set((s) => ({ ...s, quantities: newQ }));
       return true;
     }
 
