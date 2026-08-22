@@ -66,15 +66,8 @@ export const SHOP_ITEMS: ShopItem[] = [
     id: 'hint',
     name: 'Hint',
     description: 'Reveals which ingredients to use and rough proportions',
-    cost: 50,
+    cost: 150,
     emoji: '💡',
-  },
-  {
-    id: 'analyzer',
-    name: 'Color Analyzer',
-    description: 'Shows the RGB breakdown of the target color',
-    cost: 80,
-    emoji: '🔍',
   },
   {
     id: 'auto_solve',

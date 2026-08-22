@@ -52,10 +52,8 @@ interface GameState {
 
   // Hint / analyzer / auto-solve used this level
   hintUsed: boolean;
-  analyzerUsed: boolean;
   autoSolveUsed: boolean;
   setHintUsed: (v: boolean) => void;
-  setAnalyzerUsed: (v: boolean) => void;
 
   // Current mix result
   currentMix: RGB;
@@ -129,10 +127,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   extraAttemptsAdded: 0,
 
   hintUsed: false,
-  analyzerUsed: false,
   autoSolveUsed: false,
   setHintUsed: (v) => set({ hintUsed: v }),
-  setAnalyzerUsed: (v) => set({ analyzerUsed: v }),
 
   // Current mix
   currentMix: { r: 255, g: 255, b: 255 },
@@ -169,7 +165,6 @@ export const useGameStore = create<GameState>((set, get) => ({
       ...(levelIndex === 0 ? { attemptsLeft: 5 } : {}),
       extraAttemptsAdded: 0,
       hintUsed: false,
-      analyzerUsed: false,
       autoSolveUsed: false,
       screen: 'levelIntro',
     });
@@ -236,7 +231,6 @@ export const useGameStore = create<GameState>((set, get) => ({
       currentMix: { r: 255, g: 255, b: 255 },
       attemptsLeft: 5,
       hintUsed: false,
-      analyzerUsed: false,
       autoSolveUsed: false,
       extraAttemptsAdded: 0,
     });
@@ -248,7 +242,6 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({
       quantities: buildEmptyQuantities(level.available),
       hintUsed: false,
-      analyzerUsed: false,
       autoSolveUsed: false,
       screen: 'playing',
     });
@@ -264,13 +257,6 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (state.hintUsed) return false;
       if (!state.spendPoints(item.cost)) return false;
       set({ hintUsed: true });
-      return true;
-    }
-
-    if (itemId === 'analyzer') {
-      if (state.analyzerUsed) return false;
-      if (!state.spendPoints(item.cost)) return false;
-      set({ analyzerUsed: true });
       return true;
     }
 

@@ -234,17 +234,13 @@ function LevelIntro() {
 
 function ShopContent({
   onBuyHint,
-  onBuyAnalyzer,
   onBuyAutoSolve,
   hintUsed,
-  analyzerUsed,
   autoSolveUsed,
 }: {
   onBuyHint: () => void;
-  onBuyAnalyzer: () => void;
   onBuyAutoSolve: () => void;
   hintUsed: boolean;
-  analyzerUsed: boolean;
   autoSolveUsed: boolean;
 }) {
   const totalPoints = useGameStore((s) => s.totalPoints);
@@ -255,12 +251,10 @@ function ShopContent({
         const disabled =
           totalPoints < item.cost ||
           (item.id === 'hint' && hintUsed) ||
-          (item.id === 'analyzer' && analyzerUsed) ||
           (item.id === 'auto_solve' && autoSolveUsed);
 
         const extra =
           item.id === 'hint' && hintUsed ? ' (used this level)' :
-          item.id === 'analyzer' && analyzerUsed ? ' (used this level)' :
           item.id === 'auto_solve' && autoSolveUsed ? ' (used this level)' :
           '';
 
@@ -274,7 +268,6 @@ function ShopContent({
               disabled={disabled}
               onClick={() => {
                 if (item.id === 'hint') onBuyHint();
-                else if (item.id === 'analyzer') onBuyAnalyzer();
                 else if (item.id === 'auto_solve') onBuyAutoSolve();
               }}
               className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
@@ -309,7 +302,6 @@ function GameBoard() {
   const attemptsLeft = useGameStore((s) => s.attemptsLeft);
   const totalPoints = useGameStore((s) => s.totalPoints);
   const hintUsed = useGameStore((s) => s.hintUsed);
-  const analyzerUsed = useGameStore((s) => s.analyzerUsed);
   const autoSolveUsed = useGameStore((s) => s.autoSolveUsed);
   const setQuantity = useGameStore((s) => s.setQuantity);
   const submitMix = useGameStore((s) => s.submitMix);
@@ -325,11 +317,9 @@ function GameBoard() {
 
   const [showShop, setShowShop] = useState(false);
   const [showHint, setShowHint] = useState(false);
-  const [showAnalyzer, setShowAnalyzer] = useState(false);
 
   const handleSubmit = () => submitMix();
   const handleBuyHint = () => { if (buyItem('hint')) setShowHint(true); };
-  const handleBuyAnalyzer = () => { if (buyItem('analyzer')) setShowAnalyzer(true); };
   const handleBuyAutoSolve = () => buyItem('auto_solve');
 
   const accuracyColor =
@@ -359,10 +349,8 @@ function GameBoard() {
               </DialogHeader>
               <ShopContent
                 onBuyHint={handleBuyHint}
-                onBuyAnalyzer={handleBuyAnalyzer}
                 onBuyAutoSolve={handleBuyAutoSolve}
                 hintUsed={hintUsed}
-                analyzerUsed={analyzerUsed}
                 autoSolveUsed={autoSolveUsed}
               />
             </DialogContent>
@@ -434,39 +422,6 @@ function GameBoard() {
                     </div>
                   )}
                   <button onClick={() => setShowHint(false)} className="mt-2 text-xs text-white/40 hover:text-white/60">Dismiss</button>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
-          {showAnalyzer && (
-            <motion.div key="analyzer" initial={{ opacity: 0, scaleY: 0.95 }} animate={{ opacity: 1, scaleY: 1 }} exit={{ opacity: 0, scaleY: 0.95 }} className="mb-4 origin-top">
-              <Card className="border-cyan-500/30 bg-cyan-500/10">
-                <CardContent className="p-3">
-                  <p className="mb-2 text-sm font-semibold text-cyan-300">🔍 Color Analyzer</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        ['r', 'Red', 'bg-red-500/20', 'text-red-300'],
-                        ['g', 'Green', 'bg-green-500/20', 'text-green-300'],
-                        ['b', 'Blue', 'bg-blue-500/20', 'text-blue-300'],
-                      ] as const
-                    ).map(([ch, name, bg, tc]) => {
-                      const target = level.target[ch as keyof RGB];
-                      const current = currentMix[ch as keyof RGB];
-                      const diff = target - current;
-                      return (
-                        <div key={ch} className={`rounded-lg ${bg} p-2 text-center`}>
-                          <div className={`text-[10px] ${tc} opacity-60`}>{name}</div>
-                          <div className={`text-base font-bold ${tc}`}>{current}</div>
-                          <div className="text-[10px] text-white/40">→ {target}</div>
-                          <div className={`text-[11px] font-semibold ${diff === 0 ? 'text-emerald-400' : Math.abs(diff) <= 15 ? 'text-amber-400' : 'text-red-400'}`}>
-                            {diff === 0 ? '✓' : diff > 0 ? `↑+${diff}` : `↓${diff}`}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <button onClick={() => setShowAnalyzer(false)} className="mt-2 text-xs text-white/40 hover:text-white/60">Dismiss</button>
                 </CardContent>
               </Card>
             </motion.div>
