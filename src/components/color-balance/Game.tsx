@@ -526,14 +526,14 @@ function GameBoard() {
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Button
             onClick={handleSubmit}
-            disabled={!hasAny || attemptsLeft <= 0}
+            disabled={!hasAny}
             className={`rounded-full px-8 py-5 font-bold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl disabled:opacity-40 disabled:hover:scale-100 ${
               accuracy >= 90
                 ? 'bg-gradient-to-r from-emerald-400 to-green-400 shadow-emerald-500/40 animate-pulse'
                 : 'bg-gradient-to-r from-emerald-500 to-teal-500 shadow-emerald-500/20'
             }`}
           >
-            {accuracy >= 90 ? '✅ Submit to Pass!' : `✅ Submit Mix (${attemptsLeft} left)`}
+            {accuracy >= 90 ? '✅ Submit to Pass!' : '✅ Submit Mix'}
           </Button>
         </div>
       </div>
