@@ -234,7 +234,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       usedIngredients,
     );
 
-    const passed = dist <= level.tolerance;
+    const passed = accuracy >= 90;
 
     state.useAttempt();
 

@@ -509,6 +509,22 @@ function GameBoard() {
           </CardContent>
         </Card>
 
+        {/* Win zone indicator */}
+        <AnimatePresence>
+          {hasAny && accuracy >= 90 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-center"
+            >
+              <p className="text-sm font-semibold text-emerald-300">
+                🎯 You can pass! Submit now or keep mixing for a higher score.
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Action buttons */}
         <div className="flex flex-wrap items-center justify-center gap-3">
           {canUndo && (
@@ -523,9 +539,13 @@ function GameBoard() {
           <Button
             onClick={handleSubmit}
             disabled={!hasAny || attemptsLeft <= 0}
-            className="rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-8 py-5 font-bold text-white shadow-lg shadow-emerald-500/20 transition-all hover:scale-105 hover:shadow-xl disabled:opacity-40 disabled:hover:scale-100"
+            className={`rounded-full px-8 py-5 font-bold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl disabled:opacity-40 disabled:hover:scale-100 ${
+              accuracy >= 90
+                ? 'bg-gradient-to-r from-emerald-400 to-green-400 shadow-emerald-500/40 animate-pulse'
+                : 'bg-gradient-to-r from-emerald-500 to-teal-500 shadow-emerald-500/20'
+            }`}
           >
-            ✅ Submit Mix ({attemptsLeft} left)
+            {accuracy >= 90 ? '✅ Submit to Pass!' : `✅ Submit Mix (${attemptsLeft} left)`}
           </Button>
         </div>
       </div>

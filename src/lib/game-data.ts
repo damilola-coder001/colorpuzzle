@@ -108,14 +108,14 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 2,
-    target: { r: 160, g: 32, b: 240 },
+    target: { r: 128, g: 0, b: 128 },
     targetName: 'Purple',
     available: ['red', 'blue'],
     maxAttempts: 5,
     tolerance: 35,
     hint: 'A classic combination of fire and ocean.',
     hintIngredients: ['red', 'blue'],
-    hintProportions: { red: 'moderate', blue: 'a lot' },
+    hintProportions: { red: 'equal parts', blue: 'equal parts' },
   },
   {
     id: 3,
@@ -276,11 +276,11 @@ export function calculateScore(
 
   const total = accuracyScore + attemptsBonus + simplicityBonus;
 
-  // Stars
+  // Stars (aligned with 90% pass threshold)
   let stars = 0;
-  if (accuracy >= 92) stars = 3;
-  else if (accuracy >= 80) stars = 2;
-  else if (accuracy >= 60) stars = 1;
+  if (accuracy >= 97) stars = 3;
+  else if (accuracy >= 94) stars = 2;
+  else if (accuracy >= 90) stars = 1;
 
   return { score: Math.min(total, 180), stars };
 }
