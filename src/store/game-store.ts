@@ -67,6 +67,7 @@ interface GameState {
 
   // Level lifecycle
   startLevel: (levelIndex: number) => void;
+  retryLevel: () => void;
   submitMix: () => { passed: boolean; accuracy: number; score: number; stars: number };
   nextLevel: () => void;
   restartGame: () => void;
@@ -237,6 +238,18 @@ export const useGameStore = create<GameState>((set, get) => ({
       analyzerUsed: false,
       autoSolveUsed: false,
       extraAttemptsAdded: 0,
+    });
+  },
+
+  // Retry: go back to playing with remaining attempts
+  retryLevel: () => {
+    const level = LEVELS[get().currentLevel];
+    set({
+      quantities: buildEmptyQuantities(level.available),
+      hintUsed: false,
+      analyzerUsed: false,
+      autoSolveUsed: false,
+      screen: 'playing',
     });
   },
 

@@ -547,9 +547,11 @@ function GameBoard() {
 function LevelResult() {
   const results = useGameStore((s) => s.results);
   const currentLevel = useGameStore((s) => s.currentLevel);
+  const attemptsLeft = useGameStore((s) => s.attemptsLeft);
   const setScreen = useGameStore((s) => s.setScreen);
   const nextLevel = useGameStore((s) => s.nextLevel);
-  const startLevel = useGameStore((s) => s.startLevel);
+  const retryLevel = useGameStore((s) => s.retryLevel);
+  const restartGame = useGameStore((s) => s.restartGame);
 
   // Generate confetti values once (before early return — hooks must be unconditional)
   const confettiParticles = useMemo(
@@ -660,13 +662,23 @@ function LevelResult() {
           {isLast ? '🏆 See Results' : '➡️ Next Level'}
         </Button>
 
-        {!result.passed && (
+        {!result.passed && attemptsLeft > 0 && (
           <Button
             variant="outline"
             className="border-white/20 bg-white/5 text-white hover:bg-white/10"
-            onClick={() => startLevel(currentLevel)}
+            onClick={() => retryLevel()}
           >
-            🔄 Retry Level
+            🔄 Try Again ({attemptsLeft} left)
+          </Button>
+        )}
+
+        {!result.passed && attemptsLeft <= 0 && (
+          <Button
+            variant="outline"
+            className="border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+            onClick={() => restartGame()}
+          >
+            ⚠️ Restart from Beginning
           </Button>
         )}
       </motion.div>
